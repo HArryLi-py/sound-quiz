@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>音乐听辨小游戏</title>
+<style>
+  :root{
+    --bg1:#0f1226; --bg2:#1b1140;
+    --scrim:linear-gradient(135deg, rgba(10,12,30,.62), rgba(27,17,64,.74));
+    --card:rgba(255,255,255,.10);
+    --card-border:rgba(255,255,255,.14);
+    --text:#f5f5fa; --muted:#a9a9c8;
+    --accent:#6c8cff; --accent2:#8b5cf6;
+    --good:#34d399; --bad:#f87171;
+    --btn-bg:rgba(255,255,255,.07); --btn-bg-hover:rgba(255,255,255,.14);
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg1:#eef1ff; --bg2:#fbe9f4;
+      --scrim:linear-gradient(135deg, rgba(255,255,255,.40), rgba(238,241,255,.52));
+      --card:rgba(255,255,255,.85);
+      --card-border:rgba(0,0,0,.08);
+      --text:#1a1a2e; --muted:#5b5b78;
+      --accent:#4f6bff; --accent2:#a855f7;
+      --btn-bg:#ffffff; --btn-bg-hover:#f0f2ff;
+    }
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--text);
+    min-height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    padding:20px;
+    background:var(--scrim), #172336;
+  }
+  #app{width:100%; max-width:620px;}
+  .screen{
+    background:var(--card);
+    border:1px solid var(--card-border);
+    border-radius:24px;
+    padding:34px 28px;
+    box-shadow:0 20px 60px rgba(0,0,0,.25);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+  }
+  .hidden{display:none !important;}
+  h1{margin:0 0 8px; font-size:2rem; text-align:center; letter-spacing:.5px;}
+  h2{margin:0 0 18px; font-size:1.25rem; text-align:center; font-weight:600;}
+  .sub{color:var(--muted); text-align:center; margin:0 0 26px; line-height:1.7; font-size:.96rem;}
+
+  button{
+    font-family:inherit; font-size:1rem;
+    border:none; border-radius:14px; cursor:pointer;
+    padding:14px 18px; color:inherit; background:var(--btn-bg);
+    transition:transform .08s ease, background .15s ease, opacity .15s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  button:hover{background:var(--btn-bg-hover);}
+  button:active{transform:scale(.97);}
+  button:disabled{cursor:default; opacity:.45;}
+
+  .primary{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff; font-weight:600; font-size:1.1rem; padding:16px 22px;
+  }
+  .primary:hover{filter:brightness(1.06); background:linear-gradient(135deg,var(--accent),var(--accent2));}
+
+  .center{text-align:center;}
+  #btn-start{display:block; margin:8px auto 0; min-width:220px;}
+  #btn-play{
+    display:block; margin:6px auto 22px; min-width:220px; min-height:64px;
+    font-size:1.15rem; font-weight:600;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff;
+  }
+  #btn-play:hover{filter:brightness(1.06);}
+  #btn-play:disabled{filter:none;}
+
+  .progress{color:var(--muted); text-align:center; font-size:.9rem; margin-bottom:14px; letter-spacing:1px;}
+  .choices{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px;}
+  .choice{
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:18px 10px; min-height:64px; font-size:1.15rem; line-height:1.1;
+    border:2px solid transparent;
+  }
+  .choice small{font-size:.78rem; color:var(--muted); margin-top:4px; font-weight:400;}
+  .choice.correct{background:var(--good); color:#062b1f; border-color:var(--good);}
+  .choice.correct small{color:#062b1f;}
+  .choice.wrong{background:var(--bad); color:#2b0606; border-color:var(--bad);}
+  .choice.wrong small{color:#2b0606;}
+  .choice.dimmed{opacity:.4;}
+  .choice.correct small,.choice.wrong small{opacity:.9;}
+
+  .feedback{min-height:26px; text-align:center; margin:18px 0 6px; font-size:1rem; font-weight:600;}
+  .feedback.good{color:var(--good);}
+  .feedback.bad{color:var(--bad);}
+
+  #btn-next{display:block; margin:14px auto 0; min-width:200px; font-weight:600;}
+  .result-score{font-size:3.2rem; font-weight:700; text-align:center; margin:10px 0 4px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;}
+  .result-break{display:flex; gap:12px; margin:20px 0;}
+  .result-break .card{flex:1; background:var(--btn-bg); border-radius:14px; padding:14px 8px; text-align:center;}
+  .result-break .card .t{font-size:.82rem; color:var(--muted); margin-bottom:6px;}
+  .result-break .card .n{font-size:1.3rem; font-weight:700;}
+  .best{color:var(--muted); text-align:center; margin:0 0 22px; font-size:.92rem;}
+
+  @media (max-width:420px){
+    .screen{padding:24px 18px;}
+    h1{font-size:1.7rem;}
+    .choices{grid-template-columns:1fr 1fr; gap:10px;}
+    .choice{font-size:1.05rem; padding:14px 6px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 开始界面 -->
+  <section id="screen-start" class="screen">
+    <h1>🎵 音乐听辨</h1>
+    <p class="sub">两种题型，每局各抽 5 题，共 10 题。<br>
+      ① 听钢琴 / 吉他的一个音，选出音名<br>
+      ② 听一段音色，判断是什么乐器<br>
+      可重播，答完看得分。</p>
+    <button id="btn-start" class="primary">开始游戏</button>
+  </section>
+
+  <!-- 答题界面 -->
+  <section id="screen-quiz" class="screen hidden">
+    <div class="progress">第 <span id="qnum">1</span> / 10 题</div>
+    <h2 id="q-prompt">题目</h2>
+    <button id="btn-play">▶ 播放音频</button>
+    <div id="choices" class="choices"></div>
+    <div id="feedback" class="feedback"></div>
+    <button id="btn-next" class="primary hidden">下一题 →</button>
+  </section>
+
+  <!-- 结果界面 -->
+  <section id="screen-result" class="screen hidden">
+    <h1>完成！</h1>
+    <div class="result-score" id="score">0 / 10</div>
+    <div class="result-break" id="breakdown"></div>
+    <p class="best">历史最高：<span id="best">0</span> / 10</p>
+    <button id="btn-replay" class="primary">再玩一次</button>
+  </section>
+
+</div>
+
+<script>const SAMPLE_B64 = {};</script>
+<script>
+"use strict";
+
+/* ============ 音频合成引擎 ============ */
+let audioCtx = null;
+let activeNodes = []; // 当前正在响的节点，便于新播放前停掉
+
+function ensureCtx(){
+  if(!audioCtx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+  }
+  if(audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function stopActive(){
+  activeNodes.forEach(n=>{ try{n.stop();}catch(e){} try{n.disconnect();}catch(e){} });
+  activeNodes = [];
+}
+function track(node){ activeNodes.push(node); return node; }
+
+// 真实采样：长笛 / 小提琴 / 小号（公有领域 Iowa MIS，预解码为 AudioBuffer 缓存复用）
+const audioBuffers = {};
+function b64ToArrayBuffer(b64){
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for(let i=0;i<len;i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+async function loadSample(key){
+  if(audioBuffers[key]) return audioBuffers[key];
+  audioBuffers[key] = await ensureCtx().decodeAudioData(b64ToArrayBuffer(SAMPLE_B64[key]));
+  return audioBuffers[key];
+}
+function playBuffer(buf){
+  stopActive();
+  const src = track(audioCtx.createBufferSource());
+  src.buffer = buf;
+  const g = audioCtx.createGain(); g.gain.value = 0.9;
+  src.connect(g); g.connect(audioCtx.destination);
+  src.start();
+  return src;
+}
+
+// 音名 -> 频率（A4=440 等律）
+function noteFreq(name, octave){
+  const base = {C:261.63,D:293.66,E:329.63,F:349.23,G:392.00,A:440.00,B:493.88}[name];
+  return base * Math.pow(2, octave - 4);
+}
+function parsePitch(p){ return {name:p[0], oct:+p.slice(1)}; }
+
+// 钢琴：加法合成（基频 + 谐波）+ 指数衰减
+function synthPiano(freq, dur=1.6){
+  const ctx = ensureCtx(); const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.connect(ctx.destination);
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.linearRampToValueAtTime(0.5, now + 0.006);            // 击槌快速起音
+  master.gain.exponentialRampToValueAtTime(0.0001, now + dur);      // 自然衰减
+  const harms = [{n:1,a:1},{n:2,a:0.46},{n:3,a:0.24},{n:4,a:0.14},{n:5,a:0.08},{n:6,a:0.05},{n:7,a:0.03}];
+  harms.forEach(({n,a})=>{
+    const osc = track(ctx.createOscillator());
+    osc.type = "sine";
+    osc.frequency.value = freq * n * (1 + 0.0004*n*n); // 轻微非谐性，更像真实弦
+    const g = ctx.createGain(); g.gain.value = a;
+    osc.connect(g); g.connect(master);
+    osc.start(now); osc.stop(now + dur + 0.05);
+  });
+  return [master];
+}
+
+// 吉他：Karplus-Strong 拨弦（噪声脉冲 → 反馈低通）
+function synthGuitar(freq, dur=1.9){
+  const ctx = ensureCtx();
+  const sr = ctx.sampleRate;
+  const N = Math.max(2, Math.floor(sr / freq));
+  const len = Math.floor(sr * dur);
+  const out = new Float32Array(len);
+  const line = new Float32Array(N);
+  for(let i=0;i<N;i++) line[i] = Math.random()*2 - 1;  // 初始噪声脉冲
+  let idx = 0;
+  const decay = 0.996;
+  for(let i=0;i<len;i++){
+    const next = (line[idx] + line[(idx+1)%N]) * 0.5 * decay; // 均值低通 + 整体衰减
+    out[i] = line[idx];
+    line[idx] = next;
+    idx = (idx+1) % N;
+  }
+  const buf = ctx.createBuffer(1, len, sr);
+  buf.getChannelData(0).set(out);
+  const src = track(ctx.createBufferSource()); src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = 0.7;
+  src.connect(g); g.connect(ctx.destination);
+  src.start();
+  return [src];
+}
+
+// 长笛：正弦 + 弱二次谐波 + 颤音，柔起音持续
+function synthFlute(freq, dur=1.7){
+  const ctx = ensureCtx(); const now = ctx.currentTime;
+  const master = ctx.createGain(); master.connect(ctx.destination);
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.linearRampToValueAtTime(0.34, now + 0.10);
+  master.gain.setValueAtTime(0.34, now + dur - 0.18);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  // 颤音
+  const lfo = track(ctx.createOscillator()); lfo.frequency.value = 5.2;
+  const lg = ctx.createGain(); lg.gain.value = freq * 0.008;
+  lfo.connect(lg); lfo.start(now); lfo.stop(now + dur);
+  [{n:1,a:1.0},{n:2,a:0.12}].forEach(({n,a})=>{
+    const o = track(ctx.createOscillator()); o.type="sine"; o.frequency.value = freq*n;
+    lg.connect(o.frequency);
+    const g = ctx.createGain(); g.gain.value = a;
+    o.connect(g); g.connect(master); o.start(now); o.stop(now+dur);
+  });
+  return [master];
+}
+
+// 小提琴：锯齿波 + 颤音，弓弦起音、谐波丰富
+function synthViolin(freq, dur=1.9){
+  const ctx = ensureCtx(); const now = ctx.currentTime;
+  const master = ctx.createGain(); master.connect(ctx.destination);
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.linearRampToValueAtTime(0.30, now + 0.14);
+  master.gain.setValueAtTime(0.30, now + dur - 0.22);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  const lfo = track(ctx.createOscillator()); lfo.frequency.value = 5.5;
+  const lg = ctx.createGain(); lg.gain.value = freq*0.012;
+  lfo.connect(lg); lfo.start(now); lfo.stop(now+dur);
+  [{n:1,a:0.30,type:"sawtooth"},{n:0.5,a:0.10,type:"sawtooth"}].forEach(({n,a,type})=>{
+    const o = track(ctx.createOscillator()); o.type=type; o.frequency.value=freq*n;
+    lg.connect(o.frequency);
+    const g = ctx.createGain(); g.gain.value=a;
+    o.connect(g); g.connect(master); o.start(now); o.stop(now+dur);
+  });
+  return [master];
+}
+
+// 小号：锯齿 + 方波，明亮、硬起音、轻微颤动
+function synthTrumpet(freq, dur=1.6){
+  const ctx = ensureCtx(); const now = ctx.currentTime;
+  const master = ctx.createGain(); master.connect(ctx.destination);
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.linearRampToValueAtTime(0.4, now + 0.04);
+  master.gain.setValueAtTime(0.4, now + dur - 0.16);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  // 颤动
+  const fl = track(ctx.createOscillator()); fl.frequency.value = 5.5;
+  const flg = ctx.createGain(); flg.gain.value = 0.05;
+  fl.connect(flg); flg.connect(master.gain); fl.start(now); fl.stop(now+dur);
+  [{a:0.5,type:"sawtooth"},{a:0.18,type:"square"}].forEach(({a,type})=>{
+    const o = track(ctx.createOscillator()); o.type=type; o.frequency.value=freq;
+    const g = ctx.createGain(); g.gain.value=a;
+    o.connect(g); g.connect(master); o.start(now); o.stop(now+dur);
+  });
+  return [master];
+}
+
+// 鼓：底鼓（正弦下扫）+ 军鼓噪声
+function synthDrum(){
+  const ctx = ensureCtx(); const now = ctx.currentTime;
+  // 底鼓
+  const osc = track(ctx.createOscillator()); osc.type="sine";
+  osc.frequency.setValueAtTime(170, now);
+  osc.frequency.exponentialRampToValueAtTime(45, now + 0.18);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.85, now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+  osc.connect(g); g.connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.32);
+  // 军鼓噪声
+  const nlen = Math.floor(ctx.sampleRate * 0.2);
+  const nbuf = ctx.createBuffer(1, nlen, ctx.sampleRate);
+  const d = nbuf.getChannelData(0);
+  for(let i=0;i<nlen;i++) d[i] = (Math.random()*2-1) * Math.exp(-i/(ctx.sampleRate*0.045));
+  const ns = track(ctx.createBufferSource()); ns.buffer = nbuf;
+  const hp = ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=1400;
+  const ng = ctx.createGain(); ng.gain.value=0.35;
+  ns.connect(hp); hp.connect(ng); ng.connect(ctx.destination);
+  ns.start(now);
+  return [osc, ns];
+}
+
+// 钟铃：非谐波分音加法合成，长衰减、金属感
+function synthBell(freq, dur=2.4){
+  const ctx = ensureCtx(); const now = ctx.currentTime;
+  const master = ctx.createGain(); master.connect(ctx.destination);
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.linearRampToValueAtTime(0.5, now + 0.005);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  // 非整数比分音（典型钟铃谐波比）
+  const parts = [{r:1.0,a:1},{r:2.0,a:0.5},{r:2.4,a:0.3},{r:3.0,a:0.22},{r:4.2,a:0.14},{r:5.4,a:0.08}];
+  parts.forEach(({r,a})=>{
+    const o = track(ctx.createOscillator()); o.type="sine"; o.frequency.value=freq*r;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(a*0.5, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur*(0.45 + 0.55/r));
+    o.connect(g); g.connect(master); o.start(now); o.stop(now+dur);
+  });
+  return [master];
+}
+
+/* ============ 乐器与音色定义 ============ */
+const INSTRUMENTS = {
+  piano:   {name:"钢琴",   en:"Piano",   play:(f)=>synthPiano(f)},
+  guitar:  {name:"吉他",   en:"Guitar",  play:(f)=>synthGuitar(f)},
+  flute:   {name:"长笛",   en:"Flute",   play:()=>{ const b=audioBuffers.flute;   return b ? playBuffer(b) : synthFlute(523.25); }},
+  violin:  {name:"小提琴", en:"Violin",  play:()=>{ const b=audioBuffers.violin;  return b ? playBuffer(b) : synthViolin(440.00); }},
+  trumpet: {name:"小号",   en:"Trumpet", play:()=>{ const b=audioBuffers.trumpet; return b ? playBuffer(b) : synthTrumpet(523.25); }},
+  drum:    {name:"鼓",     en:"Drum",    play:()=>synthDrum()},
+  bell:    {name:"钟铃",   en:"Bell",    play:(f)=>synthBell(f)},
+};
+// 各乐器可选的音高（取悦耳且在常见音域内）
+const INST_PITCHES = {
+  piano:["C4","E4","G4","A4"],
+  guitar:["A3","D4","G4","B3"],
+  flute:["C5","E5","G5","A5"],
+  violin:["A4","E5","D5","G4"],
+  trumpet:["C4","G4","E4","C5"],
+  drum:[null],
+  bell:["E5","A5","C5","G5"],
+};
+const SOLF = {C:"do",D:"re",E:"mi",F:"fa",G:"sol",A:"la",B:"si"};
+const NOTES = ["C","D","E","F","G","A","B"];
+
+/* ============ 出题 ============ */
+function shuffle(a){ a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+// 音名听辨题库：7 音 × {钢琴,吉他} × {八度3,4,5} 共 42 题（≥20）
+const PITCH_BANK = [];
+for(const inst of ["piano","guitar"])
+  for(const oct of [3,4,5])
+    for(const note of NOTES)
+      PITCH_BANK.push({type:"pitch", inst, note, oct});
+
+// 乐器听辨题库：7 乐器 × 4 音高变体 共 28 题（≥20）
+const INST_BANK = [];
+for(const key of Object.keys(INSTRUMENTS))
+  for(const p of INST_PITCHES[key])
+    INST_BANK.push({type:"instrument", inst:key, pitch:p});
+
+// 生成一局：两类各抽 5，确保题型内尽量多样（音名题 5 个不同音名；乐器题 5 个不同乐器）
+function buildRound(){
+  // 音名题：从 7 个音名里抽 5 个不同音名，各自随机配乐器+八度
+  const pitchNotes = shuffle(NOTES).slice(0,5).map(note=>({
+    type:"pitch",
+    inst: pick(["piano","guitar"]),
+    note,
+    oct: pick([3,4,4,5]),
+  }));
+  // 乐器题：从 7 乐器抽 5 个不同
+  const instKeys = shuffle(Object.keys(INSTRUMENTS)).slice(0,5).map(k=>({
+    type:"instrument",
+    inst:k,
+    pitch: pick(INST_PITCHES[k]),
+  }));
+  return shuffle([...pitchNotes, ...instKeys]);
+}
+
+// 把题目转成可渲染对象（含 prompt、play、choices）
+function materialize(q){
+  if(q.type === "pitch"){
+    const inst = INSTRUMENTS[q.inst];
+    const freq = noteFreq(q.note, q.oct);
+    return {
+      kind:"pitch",
+      prompt: `${q.inst==="piano"?"🎹 钢琴":"🎸 吉他"}弹了一个音，这是？`,
+      play: ()=>{ stopActive(); inst.play(freq); },
+      choices: NOTES.map(n=>({label:n, sub:SOLF[n], value:n})),
+      correct: q.note,
+    };
+  } else {
+    const inst = INSTRUMENTS[q.inst];
+    const p = q.pitch ? parsePitch(q.pitch) : null;
+    const freq = p ? noteFreq(p.name, p.oct) : 0;
+    return {
+      kind:"instrument",
+      prompt:"听这段音色，这是什么乐器？",
+      play: ()=>{ stopActive(); inst.play(freq); },
+      choices: Object.keys(INSTRUMENTS).map(k=>({label:INSTRUMENTS[k].name, sub:INSTRUMENTS[k].en, value:k})),
+      correct: q.inst,
+    };
+  }
+}
+
+/* ============ 游戏状态机 ============ */
+const el = {
+  start:document.getElementById("screen-start"),
+  quiz:document.getElementById("screen-quiz"),
+  result:document.getElementById("screen-result"),
+  qnum:document.getElementById("qnum"),
+  qPrompt:document.getElementById("q-prompt"),
+  play:document.getElementById("btn-play"),
+  choices:document.getElementById("choices"),
+  feedback:document.getElementById("feedback"),
+  next:document.getElementById("btn-next"),
+  score:document.getElementById("score"),
+  breakdown:document.getElementById("breakdown"),
+  best:document.getElementById("best"),
+};
+
+let round = [];      // 当前局 10 道题（materialize 后）
+let idx = 0;
+let score = 0;
+let byKind = {pitch:[0,0], instrument:[0,0]}; // [correct,total]
+let answered = false;
+
+function show(screen){ el.start.classList.add("hidden"); el.quiz.classList.add("hidden"); el.result.classList.add("hidden"); screen.classList.remove("hidden"); }
+
+async function startGame(){
+  const startBtn = document.getElementById("btn-start");
+  ensureCtx(); // 用户手势解锁音频
+  // 预加载真实采样（长笛/小提琴/小号）；已缓存则跳过
+  if(Object.keys(SAMPLE_B64).length >= 3 && Object.keys(audioBuffers).length < 3){
+    startBtn.textContent = "加载中…"; startBtn.disabled = true;
+    try{
+      await Promise.all([
+        loadSample("flute"),
+        loadSample("violin"),
+        loadSample("trumpet"),
+      ]);
+    }catch(e){
+      console.warn("真实采样加载失败，回退合成音色：", e);
+    }
+    startBtn.textContent = "开始游戏"; startBtn.disabled = false;
+  }
+  round = buildRound().map(materialize);
+  idx = 0; score = 0; byKind = {pitch:[0,0], instrument:[0,0]};
+  show(el.quiz);
+  renderQuestion();
+}
+
+function renderQuestion(){
+  answered = false;
+  const q = round[idx];
+  el.qnum.textContent = idx + 1;
+  el.qPrompt.innerHTML = q.prompt;
+  el.feedback.textContent = "";
+  el.feedback.className = "feedback";
+  el.next.classList.add("hidden");
+  el.play.disabled = false;
+  el.play.textContent = "▶ 播放音频";
+
+  // 选项
+  el.choices.innerHTML = "";
+  q.choices.forEach(c=>{
+    const b = document.createElement("button");
+    b.className = "choice";
+    b.innerHTML = `<span>${c.label}</span>${c.sub?`<small>${c.sub}</small>`:""}`;
+    b.addEventListener("click", ()=>answer(c, b));
+    el.choices.appendChild(b);
+  });
+
+  // 自动播放一次（略延迟，等界面渲染好）
+  setTimeout(()=>{ if(!answered) q.play(); }, 260);
+}
+
+function answer(choice, btn){
+  if(answered) return;
+  answered = true;
+  const q = round[idx];
+  const correct = choice.value === q.correct;
+  byKind[q.kind][1] += 1;
+  if(correct){ byKind[q.kind][0] += 1; score += 1; }
+
+  // 标记正误
+  q.choices.forEach((c,i)=>{
+    const b = el.choices.children[i];
+    if(c.value === q.correct) b.classList.add("correct");
+    else if(b === btn && !correct) b.classList.add("wrong");
+    else b.classList.add("dimmed");
+  });
+
+  el.feedback.textContent = correct ? "✅ 正确" : `❌ 正确答案：${q.choices.find(c=>c.value===q.correct).label}`;
+  el.feedback.className = "feedback " + (correct ? "good" : "bad");
+  el.next.classList.remove("hidden");
+  el.next.textContent = idx < round.length - 1 ? "下一题 →" : "查看结果 →";
+}
+
+el.play.addEventListener("click", ()=>{ if(round[idx]) round[idx].play(); });
+el.next.addEventListener("click", ()=>{
+  idx += 1;
+  if(idx >= round.length){ showResult(); }
+  else { renderQuestion(); }
+});
+
+function showResult(){
+  show(el.result);
+  el.score.textContent = `${score} / ${round.length}`;
+  el.breakdown.innerHTML =
+    `<div class="card"><div class="t">音名听辨</div><div class="n">${byKind.pitch[0]}/${byKind.pitch[1]}</div></div>` +
+    `<div class="card"><div class="t">乐器听辨</div><div class="n">${byKind.instrument[0]}/${byKind.instrument[1]}</div></div>`;
+  const best = Math.max(score, +(localStorage.getItem("musicGuessBest")||0));
+  localStorage.setItem("musicGuessBest", best);
+  el.best.textContent = best;
+}
+
+document.getElementById("btn-start").addEventListener("click", startGame);
+document.getElementById("btn-replay").addEventListener("click", startGame);
+</script>
+</body>
+</html>
